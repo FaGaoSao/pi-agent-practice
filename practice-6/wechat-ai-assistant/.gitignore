@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+
+# 运行时产生的文件
+crash.log
+_err.txt
+*.log
+_pi_sessions/
+
+# 本地画像缓存
+profiles/
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# 微信数据（不应提交）
+_decrypted/
+_wx_live/
+*.db
+*.db-wal
+*.db-shm
