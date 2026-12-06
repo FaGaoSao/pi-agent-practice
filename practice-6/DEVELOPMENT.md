@@ -9,19 +9,44 @@
 
 分工按**功能需求编号**划分（见 README 3.4），每个人负责自己的需求条目对应的代码文件。
 
-| 成员 | 负责需求 | 负责文件 | 状态 |
+| 成员 | 负责需求 | 主要文件 | 状态 |
 | --- | --- | --- | --- |
-| A 数据/界面 | FR-01~05 | `app_v2.py`、`data_service.py`、`wechat_live.py`、`config.py` | ✅ 完成 |
-| B 判别 | FR-06~08 | `judge.py`、`app_v2.py` 的 `do_send` / `show_result` 段 | ✅ 完成 |
-| C 画像 | FR-09 | `profile_render.py` | ✅ 完成（选做项未做） |
-| D Pi/发送 | FR-10~13 | `pi_bridge.py`、`safe_send.py`、`send_engine.py`、`main.py` | ✅ 完成 |
+| A 数据/界面/发送 | FR-01~05 | `app_v2.py`、`data_service.py`、`wechat_live.py`、`config.py`、`safe_send.py`、`send_engine.py`、`main.py` | ✅ 已完成 |
+| B 发送前把关 | FR-06~08 | `judge.py`、`app_v2.py` 的 `do_send` / `show_result` 段 | ✅ 已完成 |
+| C 群消息分级与提醒 | FR-09~11 | 新增 `classifier.py`（分级引擎）；`app_v2.py` 新增「重要提醒」页签 | ⬜ 待实现 |
+| D AI 助手 | FR-12~14 | `pi_bridge.py`、`app_v2.py` 的 AI 页签段 | ⬜ 部分实现（单轮问答已有，多轮与自主检索待做） |
 
-### 协作约定
+> 说明：A 与 B 的能力已在代码中可用；C 的群消息分级与提醒、D 的多轮与自主检索属于本期待实现部分，接口见第 1.2 节。
 
-1. **接口先行**：A 先冻结 `ds.sessions()` / `ds.messages(wxid, limit)` / `ds.ready` 三个接口，B、C、D 基于此开发。
-2. **文件边界**：`app_v2.py` 是共享文件，按函数段划分——判别相关由 B 维护，AI 相关由 D 维护，骨架由 A 维护。
-3. **避免冲突**：改动他人负责的文件前先沟通；公共逻辑改动需通知所有人。
-4. **本地验证**：改动后自行跑一遍 README 第 4 节的验收条件。
+### 1.1 协作约定
+
+| # | 约定 |
+| --- | --- |
+| 1 | **接口先行**：A 冻结数据接口，B、C、D 基于此开发（见 1.2） |
+| 2 | **文件边界**：`app_v2.py` 是共享文件，按功能段划分——会话与聊天区归 A，判别相关归 B，提醒页签归 C，AI 页签归 D |
+| 3 | **避免冲突**：改动他人负责的文件前先沟通；公共逻辑改动通知所有人 |
+| 4 | **本地验证**：改动后自行跑一遍 README 第 4 节的验收条件 |
+
+### 1.2 数据接口（A 提供）
+
+| 接口 | 说明 |
+| --- | --- |
+| `ds.sessions(limit)` | 会话列表，每项含 `wxid` / `name` / `summary` / `unread` / `ts` / `is_group` |
+| `ds.messages(wxid, limit)` | 某会话的消息，每项含 `who` / `sender` / `text` / `ts` |
+| `ds.ready` | 实时数据是否就绪（未就绪时界面显示占位） |
+| `ds.refresh()` | 触发一次增量刷新 |
+
+### 1.3 C 组需要的增量接口（待实现）
+
+群消息分级需要「上次之后的新消息」，建议由数据层补一个接口：
+
+```python
+def new_messages_since(cursor):
+    """返回 cursor 之后的新消息与新的游标。
+    每条含 wxid / 群名 / 发送者 / 文本 / ts / msg_id"""
+```
+
+实现建议：以 `(wxid, msg_id)` 作为游标，落盘到本地，重启不重算。
 
 ---
 
@@ -34,8 +59,8 @@
 | `config.py` | 路径探测 | `_find_decrypt_dir()`、`_find_memory_profiles()`、`_find_pi_root()` |
 | `data_service.py` | 数据服务 | `DataService.sessions()`、`DataService.messages()`、`load_name_map()` |
 | `wechat_live.py` | 微信数据库读取 | `WeChatLive`、`extract_keys()`、`decrypt_db()`、`_ensure()` |
-| `judge.py` | 判别引擎 | `judge()`、`rule_judge()`、`llm_judge()` |
-| `profile_render.py` | 人物画像 | `get_profile_text()`、`render_profile()`、`simple_profile()` |
+| `judge.py` | 发送前判别 | `judge()`、`rule_judge()`、`llm_judge()` |
+| `classifier.py` | 群消息分级（**待实现**） | 建议：`classify(messages)` → 每条的档位与理由 |
 | `pi_bridge.py` | Pi 调用 | `ask_pi()`、`build_context()`、`ask_with_context()` |
 | `safe_send.py` | 安全发送 | `send_message()`、`open_conversation()` |
 | `send_engine.py` | 底层输入 | `set_clipboard_text()`、`SendInput` 封装 |
