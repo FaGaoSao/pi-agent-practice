@@ -11,7 +11,7 @@
 
 | 成员 | 负责需求 | 主要文件 | 状态 |
 | --- | --- | --- | --- |
-| A 数据/界面/发送 | FR-01~05 | `app_v2.py`、`data_service.py`、`wechat_live.py`、`config.py`、`safe_send.py`、`send_engine.py`、`main.py` | ✅ 已完成 |
+| A 数据/界面/发送 | FR-01~05 | `interceptor.py`、`input_reader.py`、`main_intercept.py`、`app_v2.py`、`data_service.py`、`wechat_live.py`、`config.py`、`safe_send.py`、`send_engine.py`、`main.py` | ✅ 已完成 |
 | B 发送前把关 | FR-06~08 | `judge.py`、`app_v2.py` 的 `do_send` / `show_result` 段 | ✅ 已完成 |
 | C 群消息分级与提醒 | FR-09~11 | 新增 `classifier.py`（分级引擎）；`app_v2.py` 新增「重要提醒」页签 | ⬜ 待实现 |
 | D AI 助手 | FR-12~14 | `pi_bridge.py`、`app_v2.py` 的 AI 页签段 | ⬜ 部分实现（单轮问答已有，多轮与自主检索待做） |
@@ -54,7 +54,11 @@ def new_messages_since(cursor):
 
 | 文件 | 作用 | 关键函数 |
 | --- | --- | --- |
-| `main.py` | 程序入口 | `hide_console()`、`acquire_single_instance()` |
+| `main_intercept.py` | **拦截模式入口**（推荐） | `InterceptApp`、`PromptWindow` |
+| `interceptor.py` | 发送拦截器 | `SendInterceptor`、`is_wechat_focused()`、`_ime_is_composing()` |
+| `input_reader.py` | 读微信输入框 | `read_input_box()`（剪贴板方案） |
+| `main.py` | 独立窗口模式入口 | `hide_console()`、`acquire_single_instance()` |
+| `test_intercept.py` | 拦截链路自测 | 13 项检查 |
 | `app_v2.py` | 主界面 | `MainWindow`、`SessionItem`、`MessageBubble`、`_on_scroll`、`_ai_watchdog` |
 | `config.py` | 路径探测 | `_find_decrypt_dir()`、`_find_memory_profiles()`、`_find_pi_root()` |
 | `data_service.py` | 数据服务 | `DataService.sessions()`、`DataService.messages()`、`load_name_map()` |
@@ -67,6 +71,50 @@ def new_messages_since(cursor):
 | `tools/wcdb-key-tool/` | 密钥提取（第三方） | `wcdb_key_tool_windows.py` |
 
 ---
+
+## 2.5 拦截模式的实现要点
+
+### 两种运行模式
+
+| 模式 | 入口 | 说明 |
+| --- | --- | --- |
+| **拦截模式（推荐）** | `python main_intercept.py` | 用户直接在微信里打字，程序后台拦截发送。微信功能全保留 |
+| 独立窗口模式 | `python main.py` | 在三栏界面里操作。只能发文本，功能受限 |
+
+### 读输入框：为什么用剪贴板
+
+试过 UIA、MSAA、调试端口、内存特征扫描、进程内 hook，全部失败——
+它们都在「猜微信内部怎么存」。
+
+最后绕开这个问题：**微信输入框必须支持 Ctrl+A / Ctrl+C**（否则用户没法编辑、复制自己写的字），
+所以程序代替用户按这两个键，从剪贴板取内容。
+
+```python
+clear_clipboard()      # 关键：先清空，否则读到上次的旧值
+ctrl_combo(VK_A)       # 全选
+ctrl_combo(VK_C)       # 复制
+poll_clipboard(150ms)  # 轮询等待，拿到就返回
+```
+
+### 拦截回车的几个坑
+
+| 坑 | 现象 | 处理 |
+| --- | --- | --- |
+| 只吞 keydown 不吞 keyup | 微信收到孤儿抬起事件 | **keydown 和 keyup 都要吞**，用 `_pending_release` 标记 |
+| 忙碌时吞掉按键 | 用户快速连按回车会丢消息 | 忙碌时**放行**，不吞 |
+| 输入法选词时拦截 | 中文选词回车被吃掉，打不了字 | `ImmGetCompositionString` 检测组合串，**选词时放行** |
+| Ctrl+A 导致文字全选 | 拦截后用户得重新点输入框 | 拦截后按 `End` 键**取消选择并把光标移到末尾** |
+| 等用户点确认 | 发送卡住几十秒 | **不阻塞**：判有问题直接拦下+提示，用户改完再按回车 |
+| 钩子回调超时 | 系统会摘掉钩子 | 回调里只做判断，耗时操作丢到后台线程 |
+
+### 自测
+
+```bash
+python test_intercept.py
+```
+
+13 项检查，覆盖剪贴板、钩子安装/卸载、微信窗口定位、输入法检测、
+判别正确性、判别性能、拦截逻辑、空输入放行。
 
 ## 3. 实现中遇到的问题与解决
 

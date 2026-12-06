@@ -11,6 +11,7 @@ WeChat AI Reply Assistant — 核心引擎 v1
 本文件：发送引擎 —— 把文字真正送进微信并发出
 """
 import ctypes
+import re
 import ctypes.wintypes as w
 import time
 
@@ -157,7 +158,7 @@ def find_wechat_hwnd():
         if b.value == "微信":
             c = ctypes.create_unicode_buffer(256)
             user32.GetClassNameW(h, c, 256)
-            if c.value.startswith(WECHAT_CLASS):
+            if re.match(WECHAT_CLASS_RE, c.value):
                 found[0] = h
                 return False
         return True
@@ -204,7 +205,7 @@ def send_text_to_wechat(text, restore_clipboard=True, wait=0.35):
         return {"ok": False, "stage": "activate", "err": "wechat window not found"}
 
     cls, fg = foreground_class()
-    if not cls.startswith(WECHAT_CLASS):
+    if not re.match(WECHAT_CLASS_RE, cls):
         return {"ok": False, "stage": "activate",
                 "err": "foreground is %r, not WeChat" % cls}
 

@@ -8,8 +8,10 @@
 
 ```bash
 pip install -r requirements.txt
-python main.py
+python main_intercept.py    # 拦截模式（推荐）
 ```
+
+启动后直接在微信里打字即可，AI 会在你按回车时先把关。
 
 
 首次启动需 5–10 秒（从微信进程提取密钥），期间界面显示「正在连接微信数据库…」。

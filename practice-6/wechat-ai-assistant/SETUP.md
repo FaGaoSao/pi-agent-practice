@@ -32,14 +32,31 @@ pip install PySide6-Essentials cryptography zstandard
 
 ## 3. 启动
 
-在命令行执行：
+### 推荐：拦截模式
 
 ```bash
 cd wechat-ai-assistant
+python main_intercept.py
+```
+
+程序会常驻后台（有个小面板显示状态）。之后**直接在微信里正常打字**即可：
+按回车时 AI 会先判断这句话合不合适，没问题就直接发出，有问题会浮出提示。
+
+### 备选：独立窗口模式
+
+```bash
 python main.py
 ```
 
-> Windows 下用 PowerShell 或 CMD 都可以。程序启动后会隐藏控制台窗口。
+打开一个三栏界面（会话列表 / 聊天记录 / AI 助手）。功能较少，只能发文本。
+
+### 自测
+
+```bash
+python test_intercept.py
+```
+
+验证拦截链路各组件的正确性（13 项检查）。
 
 首次启动需要 **5–10 秒**（从微信进程提取密钥并解密数据库），期间界面会显示「正在连接微信数据库…」。
 

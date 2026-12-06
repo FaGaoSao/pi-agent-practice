@@ -801,21 +801,39 @@ class WeChatLive:
             return self._messages(wxid, limit)
 
     def _messages(self, wxid, limit=60):
-        """在全部 message 分片中查找该会话的消息表"""
+        """
+        读取某会话的消息。
+
+        注意：同一个会话的 Msg_<md5(wxid)> 表可能同时存在于**多个分片库**中
+        （微信迁移/扩容导致），各分片保存的是不同时间段的切片。
+        因此必须合并所有分片后按时间取最新，只取第一个分片会漏掉最新消息。
+        """
+        all_rows = []
+        seen = set()
         for rel in list_message_shards(self.db_dir):
             con = self._conn(rel)
             if con is None:
                 continue
             try:
                 rows = self._messages_impl(con, wxid, limit)
-                if rows:
-                    return rows
+            except Exception:
+                rows = []
             finally:
                 try:
                     con.close()
                 except Exception:
                     pass
-        return []
+            for r in rows or []:
+                key = (r.get("ts"), r.get("text", "")[:40], r.get("who"))
+                if key in seen:
+                    continue
+                seen.add(key)
+                all_rows.append(r)
+
+        if not all_rows:
+            return []
+        all_rows.sort(key=lambda x: x.get("ts") or 0)
+        return all_rows[-limit:]
 
     def _messages_impl(self, con, wxid, limit=60):
         # 会话 -> 表名：Msg_<md5(wxid)>
