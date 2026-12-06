@@ -132,6 +132,42 @@ def test_empty_input():
         ir.read_input_box = orig
 
 
+
+def test_prompt_window():
+    """提示窗组件（需要 Qt）"""
+    try:
+        import types, os
+        HERE = os.path.dirname(os.path.abspath(__file__))
+        src = open(os.path.join(HERE, "main_intercept.py"), encoding="utf-8").read()
+        src = src.replace('if __name__ == "__main__":\n    main()', "")
+        mod = types.ModuleType("mi")
+        mod.__dict__["__file__"] = os.path.join(HERE, "main_intercept.py")
+        exec(compile(src, "main_intercept.py", "exec"), mod.__dict__)
+
+        from PySide6.QtWidgets import QApplication
+        from PySide6.QtCore import Qt
+        import sys as _sys
+        app = QApplication.instance() or QApplication(_sys.argv)
+
+        w = mod.PromptWindow()
+        ok_all = True
+        for verdict, expect in (("block", "建议不要发送"),
+                                ("revise", "建议修改"),
+                                ("ok", "可以发送")):
+            r = {"verdict": verdict, "reason": "测试", "problems": [], "rewrite": ""}
+            w.show_result("测试内容", r, None)
+            if w.title.text() != expect:
+                ok_all = False
+        flags_ok = bool(w.windowFlags() & Qt.WindowStaysOnTopHint)
+        nofocus_ok = w.testAttribute(Qt.WA_ShowWithoutActivating)
+        w.close()
+        check("提示窗三档显示", ok_all)
+        check("提示窗置顶", flags_ok)
+        check("提示窗不抢焦点", nofocus_ok)
+    except Exception as e:
+        check("提示窗组件", False, str(e))
+
+
 def main():
     print("=" * 50)
     print("拦截模式链路自测")
@@ -139,7 +175,7 @@ def main():
 
     for fn in (test_clipboard, test_interceptor_init, test_wechat_window,
                test_ime_composing, test_judge, test_judge_timeout,
-               test_interceptor_logic, test_empty_input):
+               test_interceptor_logic, test_empty_input, test_prompt_window):
         try:
             fn()
         except Exception as e:
